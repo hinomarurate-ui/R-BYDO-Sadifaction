@@ -11,6 +11,7 @@ public class PlayerController : MonoBehaviour, IDamageable
     [Header("Movement")]
     [FormerlySerializedAs("speed")]
     [SerializeField] float moveSpeed = 6f;
+    [SerializeField] float crouchSpeed = 0.5f;
     [FormerlySerializedAs("gravity")]
     [SerializeField] float gravity = 25f;
     [SerializeField] float jumpSpeed = 12f;
@@ -81,6 +82,10 @@ public class PlayerController : MonoBehaviour, IDamageable
     Collider2D bodyCollider;
     AudioSource audioSource;
     PhysicsMaterial2D runtimeBodyMaterial;
+    BoxCollider2D crouchCollider;
+    Vector2 standingSize;
+    Vector2 standingOffset;
+    readonly List<Collider2D> standingObstacles = new List<Collider2D>();
 
     float horizontalInput;
     float verticalSpeed;
@@ -100,6 +105,8 @@ public class PlayerController : MonoBehaviour, IDamageable
     bool bydoClawQueued;
     bool bydoMissileQueued;
     bool isSpecialActing;
+    bool crouchHeld;
+    bool isCrouching;
 
     int meleeComboIndex;
 
@@ -107,6 +114,8 @@ public class PlayerController : MonoBehaviour, IDamageable
     public int CurrentHP { get { return currentHP; } }
     public float HpRate { get { return maxHP <= 0 ? 0f : (float)currentHP / maxHP; } }
     public event Action<int, int> OnHpChanged;
+    public float CrouchShotOffset =>
+        isCrouching ? (crouchCollider.size.y - standingSize.y) * transform.lossyScale.y : 0f;
 
     void Awake()
     {
@@ -115,6 +124,12 @@ public class PlayerController : MonoBehaviour, IDamageable
         spriteRenderer = GetComponent<SpriteRenderer>();
         audioSource = GetComponent<AudioSource>();
         bodyCollider = GetComponent<Collider2D>();
+        crouchCollider = bodyCollider as BoxCollider2D;
+        if(crouchCollider != null)
+        {
+            standingSize = crouchCollider.size;
+            standingOffset = crouchCollider.offset;
+        }
     }
 
     void Start()
@@ -129,6 +144,15 @@ public class PlayerController : MonoBehaviour, IDamageable
         if(runtimeBodyMaterial != null)
         {
             Destroy(runtimeBodyMaterial);
+        }
+    }
+
+    void OnDisable()
+    {
+        crouchHeld = false;
+        if(isCrouching)
+        {
+            SetCrouching(false);
         }
     }
 
@@ -162,6 +186,8 @@ public class PlayerController : MonoBehaviour, IDamageable
         UpdateJumpVelocity();
         RunQueuedActions();
 
+        UpdateCrouch();
+
         if(isSpecialActing)
         {
             SetAnimatorBool("run", false);
@@ -170,6 +196,11 @@ public class PlayerController : MonoBehaviour, IDamageable
         else
         {
             xSpeed = ApplyFacingAndRunAnimation(horizontalInput);
+        }
+
+        if(isCrouching)
+        {
+            xSpeed *= crouchSpeed;
         }
 
         SetAnimatorBool("Shot", !isSpecialActing && shotHeld);
@@ -191,6 +222,12 @@ public class PlayerController : MonoBehaviour, IDamageable
         if(!isSpecialActing && Input.GetButtonDown("Jump"))
         {
             jumpQueued = true;
+        }
+
+        crouchHeld = Input.GetKey(KeyCode.C);
+        if(isCrouching)
+        {
+            return;
         }
 
         if(!isSpecialActing && Input.GetKeyDown(KeyCode.X))
@@ -220,6 +257,63 @@ public class PlayerController : MonoBehaviour, IDamageable
     void RefreshGroundedState()
     {
         isGrounded = groundSensor != null && groundSensor.IsGround();
+    }
+
+    void UpdateCrouch()
+    {
+        bool wantsCrouch = crouchHeld && isGrounded && verticalSpeed <= 0f && !isSpecialActing;
+        if(crouchCollider == null || wantsCrouch == isCrouching)
+        {
+            return;
+        }
+
+        if(wantsCrouch && currentMeleeStep == 0f && Time.time >= lastMeleeTime + meleeCooltime)
+        {
+            SetCrouching(true);
+        }
+        else if(!wantsCrouch && CanStandUp())
+        {
+            SetCrouching(false);
+        }
+    }
+
+    void SetCrouching(bool crouching)
+    {
+        float height = crouching ? Mathf.Min(standingSize.x, standingSize.y) : standingSize.y;
+        float heightLost = standingSize.y - height;
+        crouchCollider.size = new Vector2(standingSize.x, height);
+        crouchCollider.offset = standingOffset - Vector2.up * (heightLost * 0.5f);
+        isCrouching = crouching;
+        SetAnimatorBool("Crouch", isCrouching);
+    }
+
+    bool CanStandUp()
+    {
+        float height = (standingSize.y - crouchCollider.size.y) * Mathf.Abs(transform.lossyScale.y);
+        if(height <= 0f)
+        {
+            return true;
+        }
+
+        Bounds box = crouchCollider.bounds;
+        Vector2 center = new Vector2(box.center.x, box.max.y + height * 0.5f);
+        float width = Mathf.Max(0.01f, box.size.x - 0.02f);
+        Vector2 size = new Vector2(width, height);
+        ContactFilter2D filter = new ContactFilter2D();
+        filter.SetLayerMask(Physics2D.GetLayerCollisionMask(gameObject.layer));
+        filter.useTriggers = false;
+
+        Physics2D.OverlapBox(center, size, 0f, filter, standingObstacles);
+        foreach(Collider2D obstacle in standingObstacles)
+        {
+            if(obstacle != crouchCollider && (body == null || obstacle.attachedRigidbody != body)
+                && !Physics2D.GetIgnoreCollision(crouchCollider, obstacle))
+                {
+                    return false;
+                }
+        }
+
+        return true;
     }
 
     void UpdateJumpVelocity()

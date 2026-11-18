@@ -4259,6 +4259,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 15
+  crouchSpeed: 0.5
   gravity: 25
   jumpSpeed: 1000
   jumpHeight: 4
