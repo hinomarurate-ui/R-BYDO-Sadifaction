@@ -27,25 +27,54 @@ public class PlayerShooter : MonoBehaviour
     [FormerlySerializedAs("ShotS")]
     AudioClip shotSound;
 
+    [Header("Shot Origin Offset")]
+    [SerializeField] Vector2 horizontalShotOffset = new Vector2(-0.34f,0.43f);
+    [SerializeField] Vector2 diagonalUpShotOffset = new Vector2(-0.82f,1.47f);
+    [SerializeField] Vector2 upShotOffset = new Vector2(-2.56f,1.96f);
+    [SerializeField] Vector2 diagonalDownShotOffset = new Vector2(-0.55f,-0.89f);
+    [SerializeField] Vector2 downShotOffset = new Vector2(-1.35f,-1.68f);
+
     AudioSource audioSource;
     Transform ownerTransform;
     float nextShotTime;
+    PlayerController playerController;
 
     void Awake()
     {
         ownerTransform = transform;
         audioSource = GetComponent<AudioSource>();
+        playerController = GetComponent<PlayerController>();
     }
 
     void Update()
     {
         if(Input.GetKey(KeyCode.Z))
         {
-            TryShoot();
+            Vector2 direction = GetShotDirection();
+            var shot = GetShotPose(direction);
+            if(playerController != null)
+            {
+                playerController.SetShotAnimation(true,shot.animationIndex,direction.x);
+            }
+
+            TryShoot(direction, shot.offset);
+        }
+
+        else if(playerController != null)
+        {
+            playerController.SetShotAnimation(false);
         }
     }
 
-    void TryShoot()
+    void OnDisable()
+    {
+        if(playerController != null)
+        {
+            playerController.SetShotAnimation(false);
+        }
+    }
+
+    void TryShoot(Vector2 direction, Vector2 offset)
     {
         if(Time.time < nextShotTime || bulletPrefab == null || shotPoint == null)
         {
@@ -55,16 +84,42 @@ public class PlayerShooter : MonoBehaviour
         nextShotTime = Time.time + shotCooldown;
         PlayShotSound();
 
-        GameObject bulletObject = Instantiate(bulletPrefab, shotPoint.position, Quaternion.identity);
+        float heightOffset = playerController != null ? playerController.CrouchShotOffset : 0f;
+        Vector3 localShotPosition = ownerTransform.InverseTransformPoint(shotPoint.position) + (Vector3)offset;
+        if(direction.x != 0f && Mathf.Sign(direction.x) != FacingDirection())
+        {
+            localShotPosition.x = -localShotPosition.x;
+        }
+        Vector3 shotPosition = ownerTransform.TransformPoint(localShotPosition) + Vector3.up * heightOffset;
+        GameObject bulletObject = Instantiate(bulletPrefab, shotPosition, Quaternion.identity);
         PlayerBullet bullet = bulletObject.GetComponent<PlayerBullet>();
         if(bullet != null)
         {
-            bullet.Init(GetShotDirection(), bulletSpeed);
+            bullet.Init(direction, bulletSpeed);
         }
+    }
+
+    (int animationIndex,Vector2 offset) GetShotPose(Vector2 direction)
+    {
+        if(direction.y > 0f)
+        {
+            return direction.x == 0f ? (2, upShotOffset) : (1, diagonalUpShotOffset);
+        }
+
+        if(direction.y < 0f)
+        {
+            return direction.x == 0f ? (4, downShotOffset) : (3, diagonalDownShotOffset);
+        }
+
+        return (0, horizontalShotOffset);
     }
 
     Vector2 GetShotDirection()
     {
+        if(Input.GetKey(KeyCode.B) && Input.GetKey(KeyCode.LeftArrow) && Input.GetKey(KeyCode.UpArrow))
+        {
+            return new Vector2(-1f ,1f).normalized;
+        }
         float inputX = NormalizeAxis(Input.GetAxisRaw("Horizontal"));
         float inputY = NormalizeAxis(Input.GetAxisRaw("Vertical"));
         Vector2 inputDirection = new Vector2(inputX, inputY);

@@ -99,7 +99,6 @@ public class PlayerController : MonoBehaviour, IDamageable
     bool isGrounded;
     bool isJumping;
     bool jumpHeld;
-    bool shotHeld;
     bool jumpQueued;
     bool meleeQueued;
     bool bydoClawQueued;
@@ -203,7 +202,6 @@ public class PlayerController : MonoBehaviour, IDamageable
             xSpeed *= crouchSpeed;
         }
 
-        SetAnimatorBool("Shot", !isSpecialActing && shotHeld);
         DecelerateMeleeStep();
         xSpeed += currentMeleeStep + currentBydoClawStep;
 
@@ -217,7 +215,6 @@ public class PlayerController : MonoBehaviour, IDamageable
     {
         horizontalInput = IsAimLockHeld() ? 0f : Input.GetAxisRaw("Horizontal");
         jumpHeld = !isSpecialActing && Input.GetButton("Jump");
-        shotHeld = !isSpecialActing && Input.GetKey(KeyCode.Z);
 
         if(!isSpecialActing && Input.GetButtonDown("Jump"))
         {
@@ -252,6 +249,28 @@ public class PlayerController : MonoBehaviour, IDamageable
     bool IsAimLockHeld()
     {
         return Input.GetKey(KeyCode.B) || Input.GetKey(KeyCode.JoystickButton1);
+    }
+
+    internal void SetShotAnimation(bool shooting, int direction = 0, float horizontaiAim = 0f)
+    {
+        bool showShot = shooting && isActiveAndEnabled && !isSpecialActing;
+        bool animatorReady = animator != null && animator.isActiveAndEnabled;
+        if(animatorReady)
+        {
+            SetAnimatorBool("Shot", showShot);
+            if(showShot)
+            {
+                SetAnimatorInteger("ShotDirection", direction);
+            }
+        }
+
+        bool meleePlaying = animatorReady && (animator.GetBool("Claw") || animator.GetBool("ClawP"));
+        if(showShot && horizontaiAim != 0f && !meleePlaying && Mathf.Sign(horizontaiAim) != FacingDirection())
+        {
+            Vector3 scale = transform.localScale;
+            scale.x = Mathf.Abs(scale.x) * Mathf.Sign(horizontaiAim);
+            transform.localScale = scale;
+        }
     }
 
     void RefreshGroundedState()
