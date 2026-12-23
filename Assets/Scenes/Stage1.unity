@@ -12092,6 +12092,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 17.5
+  crouchSpeed: 0.5
   gravity: 25
   jumpSpeed: 1000
   jumpHeight: 4
@@ -12293,6 +12294,18 @@ MonoBehaviour:
   shotCooldown: 0.05
   aimDeadzone: 0.2
   shotSound: {fileID: 8300000, guid: a0f1d8277d4f1954e8cf15668cc6b63d, type: 3}
+  horizontalShotOffset: {x: -0.34, y: 0.43}
+  diagonalUpShotOffset: {x: -0.82, y: 1.47}
+  upShotOffset: {x: -2.56, y: 1.96}
+  diagonalDownShotOffset: {x: -0.55, y: -0.89}
+  downShotOffset: {x: -1.35, y: -1.68}
+  alternatingShotCooldown: 0.25
+  parallelShotSpacing: 0.65
+  splitShotSpacing: 1.5
+  shotType: 2
+  BlueBulletPrefab: {fileID: 5762266107300446578, guid: d31fe3c545465be48978f3a685b6742f, type: 3}
+  blueCooldown: 0.6
+  blueAngle: 20
 --- !u!82 &1911759358
 AudioSource:
   m_ObjectHideFlags: 0

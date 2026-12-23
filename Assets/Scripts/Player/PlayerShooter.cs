@@ -34,10 +34,23 @@ public class PlayerShooter : MonoBehaviour
     [SerializeField] Vector2 diagonalDownShotOffset = new Vector2(-0.55f,-0.89f);
     [SerializeField] Vector2 downShotOffset = new Vector2(-1.35f,-1.68f);
 
+    [Header("Alternating Shot")]
+    [SerializeField] float alternatingShotCooldown = 0.25f; 
+    [SerializeField] float parallelShotSpacing = 0.65f;
+    [SerializeField] float splitShotSpacing = 1.5f;
+    public int shotType;
+    bool splitNextShot;
+
+    [Header("Blue Shot")]
+    [SerializeField] GameObject BlueBulletPrefab;
+    [SerializeField] float blueCooldown = 0.4f;
+    [SerializeField] float blueAngle = 20f;    
+
     AudioSource audioSource;
     Transform ownerTransform;
     float nextShotTime;
     PlayerController playerController;
+
 
     void Awake()
     {
@@ -81,7 +94,17 @@ public class PlayerShooter : MonoBehaviour
             return;
         }
 
-        nextShotTime = Time.time + shotCooldown;
+        float cooldown = shotCooldown;
+        if(shotType == 1)
+        {
+            cooldown = alternatingShotCooldown;
+        }
+        if(shotType == 2)
+        {
+            cooldown = blueCooldown;
+        }
+        nextShotTime = Time.time + cooldown;
+        
         PlayShotSound();
 
         float heightOffset = playerController != null ? playerController.CrouchShotOffset : 0f;
@@ -91,6 +114,30 @@ public class PlayerShooter : MonoBehaviour
             localShotPosition.x = -localShotPosition.x;
         }
         Vector3 shotPosition = ownerTransform.TransformPoint(localShotPosition) + Vector3.up * heightOffset;
+        if(shotType == 1)
+        {
+            float spacing = splitNextShot ? splitShotSpacing : parallelShotSpacing;
+            Vector3 sideOffset = new Vector2(-direction.y, direction.x) * (spacing * 0.5f);
+            FireBullet(shotPosition + sideOffset, direction);
+            FireBullet(shotPosition - sideOffset, direction);
+            splitNextShot = !splitNextShot;
+            return;
+        }
+        if(shotType == 2)
+        {
+            for (int i = -1; i <= 1; i++)
+            {
+                Vector2 shotDirection = Quaternion.Euler(0f,0f,blueAngle * i) * direction;
+                GameObject BlueBullet = Instantiate(BlueBulletPrefab, shotPosition, Quaternion.identity);
+                BlueBullet.GetComponent<BlueShot>().Init(shotDirection);
+            }
+            return;
+        }
+        FireBullet(shotPosition, direction);
+    }
+
+    void FireBullet(Vector3 shotPosition, Vector2 direction)
+    {
         GameObject bulletObject = Instantiate(bulletPrefab, shotPosition, Quaternion.identity);
         PlayerBullet bullet = bulletObject.GetComponent<PlayerBullet>();
         if(bullet != null)

@@ -196,7 +196,7 @@ AnimatorStateMachine:
     m_Position: {x: 120, y: 820, z: 0}
   - serializedVersion: 1
     m_State: {fileID: 261498583944910073}
-    m_Position: {x: 710, y: -2000, z: 0}
+    m_Position: {x: 800, y: -1960, z: 0}
   m_ChildStateMachines: []
   m_AnyStateTransitions:
   - {fileID: -6963276430468171052}
